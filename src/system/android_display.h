@@ -10,7 +10,11 @@ namespace Android {
 // large: menu size (Standard/Large). hud: in-mission HUD size
 // (0 Standard, 1 Large, 2 Extra large); touch controls follow hud but stay
 // the same size for Large and Extra large.
-struct Settings { int layout=0, large=0, fps=60, touch=0, showFPS=0, touchOpacity=75, hud=-1, invertLook=0; };
+struct Settings { int layout=0, large=0, fps=60, touch=0, showFPS=0, touchOpacity=75, hud=-1, invertLook=0, crt=0, vehicleHud=0; };
+// Display filter: 0 Off, 1 CRT (curved screen + shadow mask, drawn under the touch controls).
+bool CrtFilter();
+// Vehicle HUD: 0 Original, 1 Off (like the desktop HUD key), 2 Mobile (moved clear of the touch controls).
+int VehicleHud();
 int HudSize();
 // Modern look: pushing up looks up (the 1998 default is flight-style inverted).
 bool InvertLook();

@@ -16,6 +16,7 @@
 #include "world/analyzer.h"
 #ifdef __ANDROID__
 #include "system/android_display.h"
+#include "winp.h"
 #endif
 
 
@@ -8715,9 +8716,29 @@ void wis_color2(NC_STACK_ypaworld *yw, float x1, float y1, float x2, float y2, S
 
 
 
+#ifdef __ANDROID__
+static bool AndroidMobileHud(NC_STACK_ypaworld *yw, float &infoX, float &infoY, float radar[4]);
+#endif
+
 void yw_RenderHUDCompass(NC_STACK_ypaworld *yw, sklt_wis *wis)
 {
     float v90 = (yw->_timeStamp - wis->field_76) / 180.0;
+
+    // Radar frame and direction arrows: centred on the radar (0.7, 0.3 in the
+    // original, 0.5 x 0.6 screen units); they follow the radar when it moves.
+    float rcx = 0.7, rcy = 0.3, rsx = 1.0, rsy = 1.0;
+#ifdef __ANDROID__
+    {
+        float infoX, infoY, radarRect[4];
+        if ( AndroidMobileHud(yw, infoX, infoY, radarRect) )
+        {
+            rcx = (radarRect[0] + radarRect[2]) * 0.5;
+            rcy = (radarRect[1] + radarRect[3]) * 0.5;
+            rsx = (radarRect[2] - radarRect[0]) / 0.5;
+            rsy = (radarRect[3] - radarRect[1]) / 0.6;
+        }
+    }
+#endif
 
     wis_color_func func = NULL;
 
@@ -8758,7 +8779,7 @@ void yw_RenderHUDCompass(NC_STACK_ypaworld *yw, sklt_wis *wis)
         yw->_hud.cl2_b = v73.b;
         yw->_hud.cl2_g = v73.g;
 
-        yw_RenderVector2D(yw, wis->sklts_intern[3], 0.7, 0.3, v23, -v20, v20, v23, 0.25, 0.3, v9, func, 0, true);
+        yw_RenderVector2D(yw, wis->sklts_intern[3], rcx, rcy, v23, -v20, v20, v23, (0.25) * rsx, (0.3) * rsy, v9, func, 0, true);
     }
 
     if ( yw->_userUnit->IsParentMyRobo() )
@@ -8800,7 +8821,7 @@ void yw_RenderHUDCompass(NC_STACK_ypaworld *yw, sklt_wis *wis)
                 yw->_hud.cl2_b = v74.b;
                 yw->_hud.cl2_g = v74.g;
 
-                yw_RenderVector2D(yw, wis->sklts_intern[3], 0.7, 0.3, v42, -v40, v40, v42, 0.25, 0.3, v31, func, 0, true);
+                yw_RenderVector2D(yw, wis->sklts_intern[3], rcx, rcy, v42, -v40, v40, v42, (0.25) * rsx, (0.3) * rsy, v31, func, 0, true);
             }
         }
     }
@@ -8831,7 +8852,7 @@ void yw_RenderHUDCompass(NC_STACK_ypaworld *yw, sklt_wis *wis)
             yw->_hud.cl2_b = v50.b;
             yw->_hud.cl2_g = v50.g;
 
-            yw_RenderVector2D(yw, wis->sklts_intern[3], 0.7, 0.3, v58, -v55, v55, v58, 0.25, 0.3, a11, func, 0, true);
+            yw_RenderVector2D(yw, wis->sklts_intern[3], rcx, rcy, v58, -v55, v55, v58, (0.25) * rsx, (0.3) * rsy, a11, func, 0, true);
         }
     }
 
@@ -8854,7 +8875,7 @@ void yw_RenderHUDCompass(NC_STACK_ypaworld *yw, sklt_wis *wis)
     yw->_hud.cl2_b = v75.b;
     yw->_hud.cl2_g = v75.g;
 
-    yw_RenderVector2D(yw, wis->sklts_intern[1], 0.7, 0.3, yy, -xx, xx, yy, v72, v71, v60, func, 0, true);
+    yw_RenderVector2D(yw, wis->sklts_intern[1], rcx, rcy, yy, -xx, xx, yy, (v72) * rsx, (v71) * rsy, v60, func, 0, true);
 
     int v64;
 
@@ -8906,9 +8927,58 @@ void yw_RenderHUDCompass(NC_STACK_ypaworld *yw, sklt_wis *wis)
     yw->_hud.cl2_b = v65.b;
     yw->_hud.cl2_g = v65.g;
 
-    yw_RenderVector2D(yw, wis->sklts_intern[2], 0.7, 0.3, yy, -xx, xx, yy, 0.07, 0.08, v65, func, 0, true);
+    yw_RenderVector2D(yw, wis->sklts_intern[2], rcx, rcy, yy, -xx, xx, yy, (0.07) * rsx, (0.08) * rsy, v65, func, 0, true);
 }
 
+
+#ifdef __ANDROID__
+// Vehicle HUD "Mobile": when the touch controls are on screen, lift the vehicle
+// info panel above the left button column and the radar (with its frame and
+// direction arrows) above the right button cluster, so neither is hidden behind
+// the controls or covers the sight. Positions are in the HUD's -1..1 screen
+// units and follow the actual (possibly edited) touch layout. Without touch
+// controls the original placement is kept.
+static bool AndroidMobileHud(NC_STACK_ypaworld *yw, float &infoX, float &infoY, float radar[4])
+{
+    if ( Android::VehicleHud() != 2 || yw->_screenSize.x <= 0 || yw->_screenSize.y <= 0 )
+        return false;
+    static std::vector<NC_STACK_winp::AndroidTouchItem> items;
+    NC_STACK_winp::AndroidCollectTouchControls(items);
+    if ( items.empty() )
+        return false;
+    const float W = yw->_screenSize.x, H = yw->_screenSize.y;
+    float leftTop = H, rightTop = H;
+    bool right = false;
+    for (const auto &it : items)
+    {
+        if ( it.y <= H * 0.25 ) // optional buttons parked along the top
+            continue;
+        const float top = it.y - std::max(it.r, it.hh);
+        if ( it.x < W * 0.5 )
+            leftTop = std::min(leftTop, top);
+        else
+        {
+            rightTop = std::min(rightTop, top);
+            right = true;
+        }
+    }
+    // Info panel: original column (-0.7). It spans about 9.5 rows of field_92
+    // above its anchor and 13 below (name box included); never above the top
+    // status bars.
+    const float row = yw->_hud.field_92;
+    infoX = -0.7;
+    infoY = (leftTop - 0.01f * H) / H * 2.0f - 1.0f - 13.0f * row;
+    infoY = std::max(infoY, -0.93f + 9.5f * row);
+    radar[0] = 0.5; radar[2] = 0.95;
+    radar[3] = right ? (rightTop - 0.02f * H) / H * 2.0f - 1.0f : 0.6f;
+    radar[1] = std::max(-0.84f, radar[3] - 0.6f);
+    if ( radar[3] - radar[1] < 0.3 ) // no room above the buttons: keep the original radar
+    {
+        radar[0] = 0.45; radar[1] = 0.0; radar[2] = 0.95; radar[3] = 0.6;
+    }
+    return true;
+}
+#endif
 
 void yw_RenderHUDVectorGFX(NC_STACK_ypaworld *yw, CmdStream *cur)
 {
@@ -8936,7 +9006,12 @@ void yw_RenderHUDVectorGFX(NC_STACK_ypaworld *yw, CmdStream *cur)
 
     GFX::Engine.raster_func221(v7);
 
-    yw_RenderHUDInfo(yw, wis, cur, -0.7, 0.3, yw->_userUnit, -1, 0x10);
+    float infoX = -0.7, infoY = 0.3;
+#ifdef __ANDROID__
+    float radarRect[4];
+    AndroidMobileHud(yw, infoX, infoY, radarRect);
+#endif
+    yw_RenderHUDInfo(yw, wis, cur, infoX, infoY, yw->_userUnit, -1, 0x10);
 
     if ( robo_map.IsOpen() )
         GFX::Engine.raster_func221(Common::Rect());
@@ -9087,7 +9162,11 @@ void yw_RenderUnitLifeBar(NC_STACK_ypaworld *yw, CmdStream *cur, NC_STACK_ypabac
 
 void yw_RenderOverlayCursors(NC_STACK_ypaworld *yw, CmdStream *cur)
 {
+#ifdef __ANDROID__
+    if ( true ) // always on (also for profiles that never saved the setting)
+#else
     if ( yw->_preferences & World::PREF_ENEMYINDICATOR )
+#endif
     {
         int v5 = yw->_userUnit->_cellId.x - 1;
         int v16 = yw->_userUnit->_cellId.x + 1;
@@ -9181,7 +9260,11 @@ void sb_0x4d7c08__sub0__sub4(NC_STACK_ypaworld *yw)
             FontUA::FormateCenteredSkipableItem(yw->_guiTiles[15], &buf, msg, yw->_screenSize.x);
         }
     }
+#ifdef __ANDROID__
+    else if ( yw->_userUnit != yw->_userRobo && yw->_hud.field_0 && Android::VehicleHud() != 1 )
+#else
     else if ( yw->_userUnit != yw->_userRobo && yw->_hud.field_0 )
+#endif
     {
         yw_RenderHUDRadare(yw);
 
@@ -9649,6 +9732,20 @@ void yw_RenderHUDRadare(NC_STACK_ypaworld *yw)
     int32_t v8 = robo_map.MapViewMask;
     int v9 = robo_map.field_1EE;
 
+    const float r254 = robo_map.field_254, r258 = robo_map.field_258, r25C = robo_map.field_25C, r260 = robo_map.field_260;
+#ifdef __ANDROID__
+    {
+        float infoX, infoY, radarRect[4];
+        if ( AndroidMobileHud(yw, infoX, infoY, radarRect) )
+        {
+            robo_map.field_254 = radarRect[0];
+            robo_map.field_258 = radarRect[1];
+            robo_map.field_25C = radarRect[2];
+            robo_map.field_260 = radarRect[3];
+        }
+    }
+#endif
+
     robo_map.field_1EC = 1;
     robo_map.MapViewMask = -1;
     robo_map.field_1E8 |= 0x100;
@@ -9690,6 +9787,10 @@ void yw_RenderHUDRadare(NC_STACK_ypaworld *yw)
     robo_map.field_1E0 = v14;
     robo_map.field_1E8 &= 0xFFFFFEFF;
     robo_map.field_1E4 = v13;
+    robo_map.field_254 = r254;
+    robo_map.field_258 = r258;
+    robo_map.field_25C = r25C;
+    robo_map.field_260 = r260;
 }
 
 

@@ -1884,7 +1884,8 @@ void UserData::sub_46A3C0()
     video_button->SetState(&v10);
 
     NC_STACK_button::Slider *tmp = video_button->GetSliderData(1159);
-    tmp->value = fxnumber;
+    if (tmp) // not present on Android (Explosion Effects is fixed at maximum)
+        tmp->value = fxnumber;
     video_button->Refresh(1159);
 
     tmp = video_button->GetSliderData(1152);
@@ -3011,8 +3012,11 @@ void UserData::GameShellUiHandleInput()
 
     NC_STACK_button::Slider *v67 = video_button->GetSliderData(1159);
     
-    video_button->SetText(1158, fmt::sprintf("%d", v67->value));
-    confFxNumber = v67->value;
+    if ( v67 ) // not present on Android (Explosion Effects is fixed at maximum)
+    {
+        video_button->SetText(1158, fmt::sprintf("%d", v67->value));
+        confFxNumber = v67->value;
+    }
 
     v67 = video_button->GetSliderData(1152);
 

@@ -25,6 +25,7 @@
 #ifdef __ANDROID__
 #include "android_widefill.h"
 #include "android_touchsprites.h"
+#include "android_crt.h"
 #endif
 #include "glfuncs.h"
 #ifdef __ANDROID__
@@ -1963,6 +1964,7 @@ void GFXEngine::BeginFrame()
     
     Common::Point scrSz = System::GetResolution();
 #ifdef __ANDROID__
+    AndroidCrt::BeginFrame(scrSz.x, scrSz.y);
     Android::SetViewport();
 #else
     glViewport(0, 0, scrSz.x, scrSz.y);
@@ -2026,9 +2028,23 @@ void GFXEngine::EndFrame()
 #endif
     DrawScreenSurface();
 #ifdef __ANDROID__
-    DrawAndroidTouchOverlay();
-#endif
+    if (AndroidCrt::Active())
+    {
+        // The game picture is complete: put it on screen through the CRT
+        // filter, then draw the touch controls flat on top.
+        Gui::Root::Instance.HwCompose();
+        AndroidCrt::Present();
+        SetRenderStates(1);
+        DrawAndroidTouchOverlay();
+    }
+    else
+    {
+        DrawAndroidTouchOverlay();
+        Gui::Root::Instance.HwCompose();
+    }
+#else
     Gui::Root::Instance.HwCompose();
+#endif
     
     if (_colorEffects == 1)
     {
@@ -2349,7 +2365,8 @@ void GFXEngine::draw2DandFlush()
 #endif
     DrawScreenSurface();
 #ifdef __ANDROID__
-    DrawAndroidTouchOverlay();
+    if (!AndroidCrt::Active()) // with the filter, controls are drawn after it in EndFrame
+        DrawAndroidTouchOverlay();
 #endif
     Gui::Root::Instance.HwCompose();
 
@@ -4385,7 +4402,13 @@ void GFXEngine::DrawAndroidTouchOverlay()
     {
         const float size = gw * scale;
         TouchTex *g = texture("g" + std::to_string(int(std::lround(size))), [&] { return AndroidTouchSprites::Grip(size, scale); });
-        if (g) quad(g, vp.x + gx * sx, vp.y + gy * sy, 0.95f);
+        if (g) {
+            // The map is on the (possibly curved) picture: place the grip where
+            // the map's corner appears, centred on it.
+            float px = vp.x + (gx + gw * 0.5f) * sx, py = vp.y + (gy + gh * 0.5f) * sy;
+            AndroidCrt::ContentToScreen(px, py);
+            quad(g, px - g->w * 0.5f, py - g->h * 0.5f, 0.95f);
+        }
     }
 
     for (const auto &it : items)
@@ -4649,7 +4672,10 @@ float GFXEngine::GetColorEffectPower(int id)
 Common::Point GFXEngine::ConvertPosTo2DStuff(const Common::Point &pos)
 {
 #ifdef __ANDROID__
-    return Android::LogicalPoint(pos);
+    // With the CRT filter a tap lands on the curved picture: map it back first.
+    float cx = pos.x, cy = pos.y;
+    AndroidCrt::ScreenToContent(cx, cy);
+    return Android::LogicalPoint(Common::Point(int(std::lround(cx)), int(std::lround(cy))));
 #endif
     Common::Point real = System::GetResolution();
 

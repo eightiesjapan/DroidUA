@@ -5905,7 +5905,8 @@ void NC_STACK_ypaworld::UpdateGameShell()
     _GameShell->video_button->SetText(1156, _GameShell->p_YW->_gfxMode.name);
 
     tmp = _GameShell->video_button->GetSliderData(1159);
-    tmp->value = _GameShell->fxnumber;
+    if (tmp) // not present on Android (Explosion Effects is fixed at maximum)
+        tmp->value = _GameShell->fxnumber;
 
     _GameShell->video_button->Refresh(1159);
 

@@ -3367,11 +3367,18 @@ int VideoParser::Handle(ScriptParser::Parser &parser, const std::string &p1, con
     else if ( !StriCmp(p1, "fxnumber") )
     {
         _o._fxLimit = parser.stoi(p2);
+#ifdef __ANDROID__
+        _o._fxLimit = 16; // Explosion Effects is not in the Android options: always maximum.
+#endif
         _o._GameShell->fxnumber = _o._fxLimit;
     }
     else if ( !StriCmp(p1, "enemyindicator") )
     {
+#ifdef __ANDROID__
+        if ( true ) // Enemy Indicators is not in the Android options: always on.
+#else
         if ( StrGetBool(p2) )
+#endif
         {
             _o._preferences |= World::PREF_ENEMYINDICATOR;
             _o._GameShell->enemyIndicator = true;

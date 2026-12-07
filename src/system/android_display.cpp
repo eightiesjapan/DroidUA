@@ -101,6 +101,8 @@ void LoadSettings() {
         if(key=="showFPS" && value>=0 && value<=1) settings.showFPS=value;
         if(key=="hud" && value>=0 && value<=2) settings.hud=value;
         if(key=="invertLook" && value>=0 && value<=1) settings.invertLook=value;
+        if(key=="crt" && value>=0 && value<=1) settings.crt=value;
+        if(key=="vehicleHud" && value>=0 && value<=2) settings.vehicleHud=value;
     }
     if(settings.hud<0) settings.hud=settings.large; // older files: HUD followed Interface size
     draft=settings;
@@ -117,6 +119,11 @@ static void RefreshMenu(NC_STACK_button *menu) {
     menu->SetText(6002, draft.fps==30 ? "30 FPS" : "60 FPS");
     menu->SetText(6003, touch[draft.touch]);
     menu->SetText(6004, draft.showFPS ? "On" : "Off");
+    menu->SetText(6013, draft.crt ? "CRT" : "Off");
+    {
+        const char *hud[]={"Original","Off","Mobile"};
+        menu->SetText(6014, hud[std::max(0,std::min(2,draft.vehicleHud))]);
+    }
     menu->SetText(6065,"Touch opacity " + std::to_string(draft.touchOpacity) + "%");
 }
 void BeginSettings(NC_STACK_button *menu) {
@@ -136,6 +143,8 @@ bool CycleSetting(int event, NC_STACK_button *menu) {
     case 6102: draft.fps=draft.fps==60 ? 30 : 60; break;
     case 6103: draft.touch=(draft.touch+1)%3; break;
     case 6104: draft.showFPS=!draft.showFPS; break;
+    case 6113: draft.crt=!draft.crt; break;
+    case 6114: draft.vehicleHud=(draft.vehicleHud+1)%3; break;
     case 6108: EditTouchLayout(); break;
     case 6109: OpenLauncher(); return true;
     case 6105: case 6106: case 6107:
@@ -151,7 +160,8 @@ bool ApplySettings() {
     std::ofstream out("android-settings.cfg.tmp",std::ios::trunc);
     out << "layout "<<settings.layout<<"\nlarge "<<settings.large<<"\nfps "<<settings.fps
         <<"\ntouch "<<settings.touch<<"\nshowFPS "<<settings.showFPS
-        <<"\ntouchOpacity "<<settings.touchOpacity<<"\nhud "<<settings.hud<<"\ninvertLook "<<settings.invertLook<<"\n";
+        <<"\ntouchOpacity "<<settings.touchOpacity<<"\nhud "<<settings.hud<<"\ninvertLook "<<settings.invertLook
+        <<"\ncrt "<<settings.crt<<"\nvehicleHud "<<settings.vehicleHud<<"\n";
     out.close();
     if (!out.fail()) std::rename("android-settings.cfg.tmp","android-settings.cfg");
     else SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Could not save Android display settings");
@@ -187,45 +197,35 @@ void ConfigureMenu(NC_STACK_button *menu) {
         b.txt_r=button ? 220 : 80; b.txt_g=button ? 240 : 190; b.txt_b=button ? 240 : 190;
         menu->Add(&b);
     };
-    // Rows 0-8: Android settings. Horizon Depth, Sky and Stereo Reverse are
-    // removed (kept at their defaults); Enemy Indicators joins Music on row 9
-    // and the three sliders move up one row.
+    // Rows 0-10: Android settings. Removed and kept at fixed values: Horizon
+    // Depth, Sky, Stereo Reverse (defaults), Enemy Indicators (always on) and
+    // Explosion Effects (always maximum). Music moves down to row 11 beside
+    // Invert Look; the two volume sliders stay on rows 12-13.
+    int musicX=-1;
+    for(const auto &b:menu->field_d8) if(b.button_id==1164) musicX=b.xpos;
     for(int i=int(menu->field_d8.size())-1;i>=0;--i) {
         // Remove by position: checkbox captions share generic button ids.
-        // Row 7 = Horizon Depth + Sky; right half of row 10 = Stereo Reverse.
+        // Row 7 = Horizon Depth + Sky; row 10 = Enemy Indicators + Stereo
+        // Reverse; row 11 = Explosion Effects (caption, slider, value).
         const auto &bb=menu->field_d8[i];
         const int row=(bb.ypos+step/2)/step;
-        if(row==7 || (row==10 && bb.xpos>=musicColumn)) {
+        if(row==7 || row==10 || row==11) {
             if(menu->field_d8[i].field_41C) delete menu->field_d8[i].field_41C;
             menu->field_d8.erase(menu->field_d8.begin()+i);
             menu->buttons.erase(menu->buttons.begin()+i);
             --menu->idd;
         }
     }
+    int checkY=11*step, cbW=16;
     for(size_t i=0;i<menu->field_d8.size();++i) {
-        const int row=(menu->field_d8[i].ypos+step/2)/step;
-        if(row>=10 && row<=13) { menu->field_d8[i].ypos-=step; menu->buttons[i].y-=step; }
+        auto &b=menu->field_d8[i];
+        if((b.ypos+step/2)/step!=9) continue;
+        b.ypos+=2*step; menu->buttons[i].y+=2*step;
+        if(b.button_id==1164) { checkY=b.ypos; cbW=b.width; }
     }
-    // Row 9: Invert Look | Enemy Indicators | Music.
+    // Row 11: Invert Look | Music.
     {
-        int cbX=-1, cbW=16, musicX=-1;
-        for(const auto &b:menu->field_d8) {
-            if(b.button_id==1163) { cbX=b.xpos; cbW=b.width; }
-            if(b.button_id==1164) musicX=b.xpos;
-        }
-        // Column starts: Invert Look 0%, Enemy Indicators 30%, Music 68%.
-        const int col1=contentWidth*30/100, col2=contentWidth*68/100;
-        for(size_t i=0;i<menu->field_d8.size();++i) {
-            auto &b=menu->field_d8[i];
-            if((b.ypos+step/2)/step!=9) continue;
-            const bool music=musicX>=0 && b.xpos>=musicX;
-            const int groupStart=music ? musicX : std::max(0,cbX);
-            const int nx=(music ? col2 : col1)+(b.xpos-groupStart);
-            if(b.button_type==NC_STACK_button::TYPE_CAPTION) b.width=std::max(10,std::min<int>(b.width,(music ? contentWidth : col2)-nx-2));
-            menu->buttons[i].x+=nx-b.xpos; b.xpos=nx;
-        }
-        int checkY=9*step;
-        for(const auto &b:menu->field_d8) if(b.button_id==1163) checkY=b.ypos;
+        if(musicX<0) musicX=contentWidth/2;
         NC_STACK_button::button_64_arg c={};
         c.button_type=NC_STACK_button::TYPE_CHECKBX; c.button_id=6011;
         c.xpos=0; c.ypos=checkY; c.width=cbW;
@@ -235,12 +235,12 @@ void ConfigureMenu(NC_STACK_button *menu) {
         menu->Add(&c);
         NC_STACK_button::button_64_arg t={};
         t.button_type=NC_STACK_button::TYPE_CAPTION; t.button_id=6061;
-        t.xpos=cbW+4; t.ypos=checkY; t.width=col1-cbW-6;
+        t.xpos=cbW+4; t.ypos=checkY; t.width=std::max(10,musicX-cbW-10);
         t.caption="Invert Look"; t.caption2="";
         t.flags=NC_STACK_button::FLAG_TEXT;
         t.tileset_up=16; t.tileset_down=16; t.field_3A=16;
         t.txt_r=80; t.txt_g=190; t.txt_b=190;
-        for(const auto &b:menu->field_d8) if(b.button_type==NC_STACK_button::TYPE_CAPTION && (b.ypos+step/2)/step==9) { t.txt_r=b.txt_r; t.txt_g=b.txt_g; t.txt_b=b.txt_b; t.ypos=b.ypos; break; }
+        for(const auto &b:menu->field_d8) if(b.button_type==NC_STACK_button::TYPE_CAPTION && (b.ypos+step/2)/step==11) { t.txt_r=b.txt_r; t.txt_g=b.txt_g; t.txt_b=b.txt_b; t.ypos=b.ypos; break; }
         menu->Add(&t);
     }
     add(6050,0,"ANDROID DISPLAY",false);
@@ -248,6 +248,8 @@ void ConfigureMenu(NC_STACK_button *menu) {
     const int ids[]={0,1,10,2,4,3,8};
     for(int i=0;i<7;++i) { add(6060+ids[i],i+1,labels[i],false); add(6000+ids[i],i+1,ids[i]==8?"Edit layout":"...",true); }
     add(6065,8,"Touch opacity",false);
+    add(6073,9,"Display filter",false); add(6013,9,"...",true);
+    add(6074,10,"Vehicle HUD",false); add(6014,10,"...",true);
     NC_STACK_button::Slider opacity={};
     opacity.min=10; opacity.max=100; opacity.value=draft.touchOpacity;
     NC_STACK_button::button_64_arg b={};
@@ -265,6 +267,8 @@ void SetControllerPresent(bool present) { controller=present; }
 int TouchOpacity() { return settings.touchOpacity; }
 int HudSize() { return std::max(0,std::min(2,settings.hud)); }
 bool InvertLook() { return settings.invertLook!=0; }
+bool CrtFilter() { return settings.crt!=0; }
+int VehicleHud() { return std::max(0,std::min(2,settings.vehicleHud)); }
 bool TouchEnabled() { return mission && (settings.touch==1 || (settings.touch==0 && !controller)); }
 bool TouchVisible() { return TouchEnabled() && !UAAndroidUnitMenuIsOpen() && !(mission && UAAndroidModalIsOpen()); }
 SDL_Rect Viewport() {

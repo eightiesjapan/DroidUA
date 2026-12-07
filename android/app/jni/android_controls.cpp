@@ -382,7 +382,7 @@ bool NC_STACK_winp::AndroidTouchEvent(SDL_Event *event)
             e.button.which=SDL_TOUCH_MOUSEID-1; e.button.button=SDL_BUTTON_LEFT;
             e.button.clicks=manualTouchHeld?touchClicks.Down(SDL_GetTicks(),p.x,p.y):touchClicks.Up(SDL_GetTicks(),p.x,p.y);
             e.button.x=window.x; e.button.y=window.y;
-            OnMouseMove(p,Common::Point());
+            OnMouseMove(GFX::Engine.ConvertPosTo2DStuff(window),Common::Point()); // follows the CRT curve
         }
         InputWatch(nullptr,&e);
     }
