@@ -25,7 +25,9 @@ DroidUA brings Urban Assault (Microsoft / TerraTools, 1998) to Android phones an
 
 > This is a non-commercial community mod project made by a fan. It is not affiliated with or endorsed by Microsoft or TerraTools. **No original game files are included**: you need your own copy of the game data (see [Installing](#installing)).
 
-**Status:** public beta (0.8). Tested on a **Google Pixel 9a** (phone, Android 17) and an **Anbernic RG477V** (Android handheld with built-in controls). Other devices should work but haven't been tested yet.
+**Status:** public beta (0.9). Tested on a **Google Pixel 9a** (phone, Android 17) and an **Anbernic RG477V** (Android handheld with built-in controls). Other devices should work but haven't been tested yet.
+
+> **Already have an older beta?** Just install the new APK on top of it. There's no need to uninstall first: Android updates the app in place and keeps your game files, saves and settings.
 
 <table>
   <tr>
@@ -69,6 +71,8 @@ DroidUA was developed with the help of AI coding assistants: **OpenAI GPT (Sol a
 - Original 4:3 or full widescreen in missions.
 - On wide screens, the 4:3 menus get side panels generated from the game's own menu artwork (nothing extra is bundled).
 - Separate **Menu size** and **HUD size** (Standard / Large / Extra large) settings, larger touch-friendly menu buttons in the original style, and **Invert Look**.
+- Optional **CRT display filter** (Options → Display filter): a gently curved screen with rounded corners and a CRT phosphor mask, light enough to keep 60 FPS. The touch controls stay flat and sharp on top. Off by default.
+- **Vehicle HUD** (Options → Vehicle HUD): *Original*, *Off* (like the PC's HUD key) or *Mobile*, which moves the vehicle info above the left buttons and the radar above the right buttons, so nothing hides behind the touch controls or covers your sight.
 
 **Performance**
 - All native code fully optimised for 64-bit ARM.
@@ -94,6 +98,10 @@ DroidUA was developed with the help of AI coding assistants: **OpenAI GPT (Sol a
   <tr>
     <td align="center" width="50%"><img src="docs/media/screen-mission-touch.jpg" alt="In a mission with touch controls"><br><sub>In a mission: MOVE slider, LOOK pad and action buttons</sub></td>
     <td align="center" width="50%"><img src="docs/media/screen-layout-editor.jpg" alt="Touch layout editor"><br><sub>Touch layout editor: drag, show or hide every button</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/media/screen-crt-mission.jpg" alt="In a mission with the CRT filter and the Mobile vehicle HUD"><br><sub>CRT filter with the Mobile vehicle HUD (RG477V)</sub></td>
+    <td align="center" width="50%"><img src="docs/media/screen-crt-menu.jpg" alt="Main menu with the CRT filter"><br><sub>Main menu with the CRT filter</sub></td>
   </tr>
 </table>
 
@@ -123,7 +131,7 @@ Extract it on your PC. You need the folder that contains `DATA`, `ENV`, `LEVELS`
 
 **5. Play.** From now on DroidUA opens straight into the game.
 
-**Updating:** install a newer APK over the old one. Your saves and settings are kept. Don't uninstall first: uninstalling deletes your saves (use **Back up saves** in the launcher if you need to).
+**Updating:** just download the newer APK and install it on top of the one you have. No need to uninstall or import the game again: your game files, saves and settings are kept. Don't uninstall first: uninstalling deletes your saves (use **Back up saves** in the launcher if you ever need to).
 
 ---
 
@@ -142,7 +150,7 @@ Extract it on your PC. You need the folder that contains `DATA`, `ENV`, `LEVELS`
 | Tap the screen | Click HUD buttons, select units and targets |
 | Double-tap a vehicle | Jump into it |
 
-Change everything in **Options**: Touch controls (Automatic / Show / Hide), Touch screen → **Edit layout**, Touch opacity, HUD size, Invert Look.
+Change everything in **Options**: Touch controls (Automatic / Show / Hide), Touch screen → **Edit layout**, Touch opacity, HUD size, Display filter (Off / CRT), Vehicle HUD (Original / Off / Mobile), Invert Look.
 
 ### Handheld / gamepad (defaults)
 
@@ -168,7 +176,7 @@ In menus: **A / L1** click, **B** back. Remap A/B/X/Y, L1/L2/R1/R2 and L3/R3 in 
 
 - **Multiplayer** hasn't been tested on Android.
 - Only tested on two devices, both with ARM Mali graphics. Phones with Qualcomm (Adreno) graphics may behave differently, so reports are very welcome.
-- Story videos play in 4:3 with black bars on wide screens.
+- Story videos play in 4:3 with black bars on wide screens, and without the CRT filter.
 - The Metropolis Dawn expansion campaigns aren't set up as separate launch options.
 - The PC version's help pages aren't available on Android.
 
